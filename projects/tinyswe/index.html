@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiny-swe tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 布局：左边一条目录，右边一栏正文，文字、图和表都占满整栏。
+     颜色只做一件事，区分三个部分：LLM 蓝，Agent 橙，Environment 绿。红色留给出错时走的路。 */
+  --bg: #f4f5f8; --surface: #ffffff; --soft: #ebeef4; --line: #dae0ea;
+  --ink: #141926; --muted: #5a6475;
+  --llm: #2460d8; --llm-bg: #e7effe;
+  --agent: #a85d00; --agent-bg: #fdf0d9;
+  --env: #137a55; --env-bg: #e2f4ea;
+  --err: #c23b33; --err-bg: #fbe9e7;
+  --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1218; --surface: #161b24; --soft: #1d2430; --line: #2a3140;
+    --ink: #e7eaf0; --muted: #9aa4b5;
+    --llm: #82b1ff; --llm-bg: #172741;
+    --agent: #f1b662; --agent-bg: #35280f;
+    --env: #70d3a4; --env-bg: #123120;
+    --err: #f2918a; --err-bg: #3b1c1a;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.75 var(--font-body); -webkit-font-smoothing: antialiased;
+}
+code, pre { font-family: var(--font-mono); }
+code { font-size: .86em; }
+p code, li code, td code, dd code { background: var(--soft); border-radius: 5px; padding: 1.5px 6px; }
+p { margin: 0 0 16px; }
+a { color: inherit; }
+
+/* ---------- 两种语言：每一处文字都写了中文和英文，用 lang 标出来，这里决定显示哪一种 ---------- */
+html[data-lang="en"] [lang="zh"], html[data-lang="zh"] [lang="en"] { display: none; }
+html[data-lang="en"] body { line-height: 1.65; }
+html[data-lang="en"] h3 { font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase; }
+.lang { display: inline-flex; padding: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.lang button {
+  font: 600 12px/1 var(--font-body); padding: 5px 9px; cursor: pointer;
+  color: var(--muted); background: none; border: 0; border-radius: 999px;
+}
+.lang button:hover { color: var(--ink); }
+html[data-lang="en"] .lang [data-set-lang="en"], html[data-lang="zh"] .lang [data-set-lang="zh"] { background: var(--ink); color: var(--bg); }
+
+/* ---------- 骨架：目录 + 正文 ---------- */
+.shell {
+  max-width: 1200px; margin: 0 auto; padding: 0 24px;
+  display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 56px;
+}
+main { max-width: 900px; min-width: 0; padding: 72px 0 120px; }
+
+.toc { position: sticky; top: 72px; align-self: start; font-size: 14px; }
+.toc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 18px 10px; }
+.toc .brand { text-decoration: none; font: 700 13px var(--font-mono); letter-spacing: .02em; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.toc li a {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px;
+  color: var(--muted); text-decoration: none; white-space: nowrap;
+}
+.toc li a:hover { color: var(--ink); background: var(--soft); }
+.toc li a.current { color: var(--ink); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.sq { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--line); flex: none; }
+.sq.llm { background: var(--llm); }
+.sq.agent { background: var(--agent); }
+.sq.env { background: var(--env); }
+
+/* ---------- 开头 ---------- */
+.hero h1 {
+  font-size: clamp(34px, 5vw, 46px); line-height: 1.15; font-weight: 800;
+  margin: 0 0 20px; text-wrap: balance;
+}
+.hero h1 .name { font-family: var(--font-mono); font-weight: 700; letter-spacing: -.02em; }
+.hero .lede { font-size: 19px; line-height: 1.85; margin: 0 0 28px; }
+.hero .credit { margin: -12px 0 28px; font-size: 15px; color: var(--muted); }
+.hero .credit a, section p a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.facts {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+}
+.facts li { padding: 16px 20px; border-left: 1px solid var(--line); }
+.facts li:first-child { border-left: 0; }
+.facts b { font: 700 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.facts span { font-weight: 600; }
+.facts em {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  font-style: normal; font-size: 13.5px; color: var(--muted); margin-top: 2px;
+}
+.facts em .sq { margin-left: 6px; }
+.facts em .sq:first-child { margin-left: 0; }
+
+/* ---------- 每一章 ---------- */
+section { margin-top: 88px; scroll-margin-top: 24px; --part: var(--ink); --part-bg: var(--soft); }
+section.llm { --part: var(--llm); --part-bg: var(--llm-bg); }
+section.agent { --part: var(--agent); --part-bg: var(--agent-bg); }
+section.env { --part: var(--env); --part-bg: var(--env-bg); }
+.sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 16px; }
+.sec-no { font: 500 13px var(--font-mono); color: var(--muted); }
+h2 { font-size: 30px; line-height: 1.25; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 10px; }
+h2 .sq { width: 16px; height: 16px; border-radius: 5px; background: var(--part); }
+.role { font-size: 13px; font-weight: 700; color: var(--part); background: var(--part-bg); border-radius: 999px; padding: 2px 11px; }
+.file {
+  margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px;
+}
+/* 每章里的小标题：功能、流程、数据字典 */
+h3 {
+  display: flex; align-items: center; gap: 14px; margin: 44px 0 14px;
+  font-size: 14px; font-weight: 700; letter-spacing: .1em; color: var(--muted);
+}
+h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* 功能：左边是名字，右边是一句话 */
+.caps { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 24px; margin: 0; }
+.caps dt, .caps dd { padding: 11px 0; border-top: 1px solid var(--line); margin: 0; }
+.caps dt { font-weight: 700; color: var(--part); white-space: nowrap; }
+.caps dt:first-of-type, .caps dt:first-of-type + dd { border-top: 0; padding-top: 0; }
+
+/* ---------- 图 ---------- */
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: 12px 0 20px; }
+.canvas {
+  padding: 18px; overflow-x: auto;
+  background-image: radial-gradient(circle, var(--line) 1px, transparent 1.4px); background-size: 22px 22px;
+}
+svg.diagram { display: block; width: 100%; min-width: 620px; height: auto; font-family: var(--font-body); }
+svg .b { stroke-width: 1.5; }
+svg .b.llm { fill: var(--llm-bg); stroke: var(--llm); }
+svg .b.agent { fill: var(--agent-bg); stroke: var(--agent); }
+svg .b.env { fill: var(--env-bg); stroke: var(--env); }
+svg .b.plain { fill: var(--surface); stroke: var(--muted); }
+svg .b.err { fill: var(--err-bg); stroke: var(--err); }
+svg .b.group { fill: var(--surface); stroke: var(--llm); stroke-dasharray: 5 4; }
+svg .b.group-env { fill: var(--surface); stroke: var(--env); stroke-dasharray: 5 4; }
+svg .b.group-agent { fill: var(--surface); stroke: var(--agent); stroke-dasharray: 5 4; }
+svg .t { font-size: 14px; font-weight: 700; }
+svg .t.llm { fill: var(--llm); }
+svg .t.agent { fill: var(--agent); }
+svg .t.env { fill: var(--env); }
+svg .n-t { font-size: 13.5px; font-weight: 700; fill: var(--ink); }
+svg .n-s { font-size: 12px; fill: var(--muted); }
+svg .fn { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+svg .when { font-size: 12px; fill: var(--ink); }
+svg .num { font-family: var(--font-body); font-size: 17px; font-weight: 500; }
+svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+svg .arrow.err { stroke: var(--err); }
+svg .arrowhead { fill: var(--muted); }
+svg .errhead { fill: var(--err); }
+svg .onhead { fill: var(--ink); }
+svg .ring { stroke: var(--agent); stroke-width: 2.2; fill: none; stroke-linecap: round; }
+svg .ringhead { fill: var(--agent); }
+.caption { font-size: 14px; color: var(--muted); }
+
+/* ---------- 播放：架构图跟着一次真实的运行亮起来 ---------- */
+.deck-top { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.deck-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
+.deck-btns { display: flex; gap: 6px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font: 600 13.5px/1 var(--font-body); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); min-width: 78px; justify-content: center; }
+.btn svg { width: 11px; height: 11px; fill: currentColor; }
+.btn:focus-visible, .seg:focus-visible, .toc a:focus-visible, .lang button:focus-visible { outline: 2px solid var(--llm); outline-offset: 2px; }
+.timeline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.tl-group { display: flex; align-items: center; gap: 4px; }
+.tl-label { font-size: 12.5px; color: var(--muted); margin-right: 4px; white-space: nowrap; }
+.seg {
+  min-width: 30px; height: 28px; padding: 0 6px; cursor: pointer;
+  font: 500 17px/1 var(--font-body); color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
+}
+.seg:hover { border-color: var(--muted); }
+.seg.done { background: var(--soft); color: var(--ink); }
+.seg.cur { background: var(--agent); border-color: var(--agent); color: var(--surface); }
+.deck-reset { margin-left: auto; }
+.deck-cap { margin: 12px 0 0; min-height: 3.4em; font-size: 15px; line-height: 1.7; }
+.n { font-style: normal; font-weight: 500; font-size: 1.25em; line-height: 1; vertical-align: -.05em; }
+
+#arch g[data-k] { transition: opacity .3s; }
+#arch.playing g[data-k] { opacity: .2; }
+#arch.playing g[data-k].on { opacity: 1; }
+#arch.playing g.on > rect.b { stroke-width: 2.4; }
+#arch.playing g.on > .arrow {
+  stroke: var(--ink); stroke-width: 2; marker-end: url(#ah-on);
+  stroke-dasharray: 5 4; animation: flow .6s linear infinite;
+}
+@keyframes flow { to { stroke-dashoffset: -9; } }
+
+/* role 的颜色：assistant 来自 LLM，tool 来自 Environment，所以跟着那两个部分的颜色 */
+.chip { display: inline-block; font: 500 12px/1.5 var(--font-mono); padding: 1px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.r-system { background: var(--soft); color: var(--muted); border-color: var(--line); }
+.r-user { background: var(--surface); color: var(--ink); border-color: var(--muted); }
+.r-assistant { background: var(--llm-bg); color: var(--llm); border-color: var(--llm); }
+.r-tool { background: var(--env-bg); color: var(--env); border-color: var(--env); }
+.r-exit { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ---------- 数据字典 ---------- */
+.data { margin: 0 0 20px; }
+.data > p { margin: 0 0 8px; }
+.data > p b { font-family: var(--font-mono); font-size: .92em; color: var(--part); margin-right: .7em; }
+.tbl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14.5px; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 10px 16px; border-top: 1px solid var(--line); }
+tr:first-child th { border-top: 0; }
+th { font-size: 12.5px; color: var(--muted); font-weight: 600; white-space: nowrap; background: var(--soft); }
+td:first-child { white-space: nowrap; }
+td:first-child code { background: none; padding: 0; font-weight: 500; font-size: 13px; }
+td.ty { font: 12.5px/1.85 var(--font-mono); color: var(--muted); white-space: nowrap; }
+td .chip { margin-right: 2px; }
+table.dict { table-layout: fixed; }
+table.dict th:nth-child(1) { width: 26%; }
+table.dict th:nth-child(2) { width: 12%; }
+
+/* ---------- 窄屏：目录变成顶上一条 ---------- */
+@media (max-width: 1040px) {
+  .shell { display: block; }
+  .toc {
+    top: 0; z-index: 5; margin: 0 -24px; padding: 10px 24px;
+    display: flex; align-items: center; gap: 12px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .toc-head { order: 2; flex: none; margin: 0; }
+  .toc .brand { display: none; }
+  .toc ol { flex: 1; min-width: 0; flex-direction: row; overflow-x: auto; }
+  main { padding-top: 40px; margin: 0 auto; }
+  section { scroll-margin-top: 72px; }
+}
+@media (max-width: 720px) {
+  .facts { grid-template-columns: 1fr; }
+  .facts li { border-left: 0; border-top: 1px solid var(--line); }
+  .facts li:first-child { border-top: 0; }
+  .caps { grid-template-columns: 1fr; }
+  .caps dd { border-top: 0; padding-top: 0; }
+  .file { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  #arch.playing g.on > .arrow { animation: none; }
+  #arch g[data-k] { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- 所有图共用的箭头。放在这里，删掉哪一张图都不影响别的图 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+    <marker id="ah-err" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto">
+      <path class="errhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+    <marker id="ah-on" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+      <path class="onhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+    <marker id="ah-ring" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="ringhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="shell">
+
+<nav class="toc" aria-label="Contents">
+  <div class="toc-head">
+    <a class="brand" href="#top">tiny-swe</a>
+    <!-- 语言按钮：默认英文 -->
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="zh" aria-pressed="false">中文</button>
+    </div>
+  </div>
+  <ol>
+    <li><a href="#architecture"><i class="sq"></i><span lang="zh">核心设计架构</span><span lang="en">Core architecture</span></a></li>
+    <li><a href="#llm"><i class="sq llm"></i>LLM</a></li>
+    <li><a href="#environment"><i class="sq env"></i>Environment</a></li>
+    <li><a href="#agent"><i class="sq agent"></i>Agent</a></li>
+    <li><a href="#acknowledgments"><i class="sq"></i><span lang="zh">致谢</span><span lang="en">Acknowledgments</span></a></li>
+  </ol>
+</nav>
+
+<main id="top">
+
+<header class="hero">
+  <h1><span class="name">tiny-swe</span> <span lang="zh">教程</span><span lang="en">tutorial</span></h1>
+  <p class="lede"><span lang="zh">这个项目的目的，是建立一个最小的、可以运行的 coding agent。“最小”指的是从第一性原理出发，只留下不能再少的部分：只用一个 bash 工具，就能实现一个 coding agent。这个可以作为未来任何方法对比的 baseline：如果提出的方法 beat 不了这个最简单的 agent，意义不大。</span><span lang="en">The goal of this project is to build a minimal coding agent that runs. “Minimal” means starting from first principles and keeping only what cannot be removed: a single bash tool is enough to build a coding agent. It can serve as the baseline for any future method: if a proposed method cannot beat this simplest agent, it means little.</span></p>
+  <p class="credit"><span lang="zh">项目代码：<a href="https://github.com/WangXiaoShawn/TinySWE">github.com/WangXiaoShawn/TinySWE</a></span><span lang="en">Code: <a href="https://github.com/WangXiaoShawn/TinySWE">github.com/WangXiaoShawn/TinySWE</a></span></p>
+  <ul class="facts">
+    <li><b>1</b><span lang="zh">个工具</span><span lang="en">tool</span><em>bash</em></li>
+    <li><b>3</b><span lang="zh">个部分</span><span lang="en">parts</span><em><i class="sq llm"></i>LLM<i class="sq agent"></i>Agent<i class="sq env"></i>Environment</em></li>
+    <li><b>≈400</b><span lang="zh">行代码</span><span lang="en">lines of code</span><em><span lang="zh">三个部分加起来</span><span lang="en">the three parts together</span></em></li>
+  </ul>
+</header>
+
+<!-- ====================== 核心设计架构 ====================== -->
+<section id="architecture">
+<div class="sec-head">
+  <span class="sec-no">01</span>
+  <h2><span lang="zh">核心设计架构</span><span lang="en">Core architecture</span></h2>
+</div>
+<p><span lang="zh">LLM 决策，Environment 执行。Agent 控制循环：维护上下文，驱动“决策 → 执行”一轮一轮地转，直到任务结束。</span><span lang="en">The LLM decides and the Environment executes. The Agent controls the loop: it keeps the context and drives “decide → execute” round after round until the task is done.</span></p>
+
+<div class="figure" id="player">
+  <div class="deck-top">
+    <div class="deck-bar">
+      <div class="deck-btns">
+        <button class="btn primary" id="pl-play" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="pl-icon" d="M2.5 1.2v9.6L10.5 6z"/></svg><span id="pl-play-text">Play</span></button>
+        <button class="btn" id="pl-prev" type="button"><span lang="zh">上一步</span><span lang="en">Back</span></button>
+        <button class="btn" id="pl-next" type="button"><span lang="zh">下一步</span><span lang="en">Next</span></button>
+      </div>
+      <div class="timeline" id="pl-timeline"></div>
+      <button class="btn deck-reset" id="pl-reset" type="button"><span lang="zh">看全貌</span><span lang="en">Show all</span></button>
+    </div>
+    <p class="deck-cap" id="pl-cap" aria-live="polite" hidden></p>
+  </div>
+
+  <div class="canvas">
+  <svg class="diagram" id="arch" viewBox="0 0 860 472" role="img" aria-label="The complete architecture. The LLM is on the left, the Agent in the middle, the Environment on the right. The order of one round in the Agent: 1, hand the task to format_message, get messages back and put them into the context. 2, query checks the limits, hands the context to the LLM's query and gets actions back; if the format is wrong it gets a reminder back. 3, execute_actions sends the action to the Environment's execute and brings the output back; when the agreed output is detected it brings back an exit message; the output is then handed to format_observation_messages, which returns a message. 4, save stores the final record. 5, check whether the last message is exit: if yes, stop; if no, go back to step 2." data-label-en="The complete architecture. The LLM is on the left, the Agent in the middle, the Environment on the right. The order of one round in the Agent: 1, hand the task to format_message, get messages back and put them into the context. 2, query checks the limits, hands the context to the LLM's query and gets actions back; if the format is wrong it gets a reminder back. 3, execute_actions sends the action to the Environment's execute and brings the output back; when the agreed output is detected it brings back an exit message; the output is then handed to format_observation_messages, which returns a message. 4, save stores the final record. 5, check whether the last message is exit: if yes, stop; if no, go back to step 2." data-label-zh="完整的架构图。左边是 LLM，中间是 Agent，右边是 Environment。Agent 一轮里的先后：一，把任务交给 format_message，拿回 message，放进上下文。二，query 检查上限，把上下文交给 LLM 的 query，拿回动作；格式不对时拿回的是提醒。三，execute_actions 把动作送入 Environment 的 execute，带回输出；检测到约定的输出时带回的是 exit message；再把输出交给 format_observation_messages，拿回 message。四，save 存最终记录。五，看最后一条是不是 exit：是，结束；不是，回到第二步。">
+
+    <!-- 三个部分，三个虚线框 -->
+    <rect class="b group" x="5" y="10" width="236" height="328" rx="10"/>
+    <text class="t llm" x="17" y="32">LLM</text>
+    <text class="n-s" x="229" y="32" text-anchor="end" lang="zh">决策</text>
+    <text class="n-s" x="229" y="32" text-anchor="end" lang="en">decide</text>
+    <rect class="b group-agent" x="312" y="10" width="236" height="452" rx="10"/>
+    <path class="ring" d="M 334.52 29.74 A 8 8 0 1 1 333.13 21.86" marker-end="url(#ah-ring)"/>
+    <text class="t agent" x="343" y="32">Agent</text>
+    <text class="n-s" x="536" y="32" text-anchor="end" lang="zh">控制循环</text>
+    <text class="n-s" x="536" y="32" text-anchor="end" lang="en">control loop</text>
+    <rect class="b group-env" x="619" y="10" width="236" height="328" rx="10"/>
+    <text class="t env" x="631" y="32">Environment</text>
+    <text class="n-s" x="843" y="32" text-anchor="end" lang="zh">执行</text>
+    <text class="n-s" x="843" y="32" text-anchor="end" lang="en">execute</text>
+
+    <!-- Agent：从上到下是一轮里的先后 -->
+    <g data-k="a1">
+      <rect class="b plain" x="322" y="52" width="216" height="46" rx="8" style="stroke-width:2"/>
+      <text class="n-t" x="430" y="72" text-anchor="middle" lang="zh"><tspan class="num">①</tspan> 上下文</text>
+      <text class="n-t" x="430" y="72" text-anchor="middle" lang="en"><tspan class="num">①</tspan> context</text>
+      <text class="n-s" x="430" y="89" text-anchor="middle" lang="zh">list of message</text>
+      <text class="n-s" x="430" y="89" text-anchor="middle" lang="en">list of messages</text>
+    </g>
+    <g data-k="a12"><line class="arrow" x1="430" y1="100" x2="430" y2="124" marker-end="url(#ah)"/></g>
+    <g data-k="a2">
+      <rect class="b agent" x="322" y="127" width="216" height="46" rx="8"/>
+      <text class="fn" x="430" y="147" text-anchor="middle"><tspan class="num">②</tspan> query</text>
+      <text class="n-s" x="430" y="164" text-anchor="middle" lang="zh">检查上限，问 LLM</text>
+      <text class="n-s" x="430" y="164" text-anchor="middle" lang="en">check limits, ask the LLM</text>
+    </g>
+    <g data-k="a23"><line class="arrow" x1="430" y1="175" x2="430" y2="199" marker-end="url(#ah)"/></g>
+    <g data-k="a3">
+      <rect class="b agent" x="322" y="202" width="216" height="121" rx="8"/>
+      <text class="fn" x="430" y="259" text-anchor="middle"><tspan class="num">③</tspan> execute_actions</text>
+      <text class="n-s" x="430" y="277" text-anchor="middle" lang="zh">送入动作，带回输出</text>
+      <text class="n-s" x="430" y="277" text-anchor="middle" lang="en">send actions, bring back output</text>
+    </g>
+    <g data-k="a34"><line class="arrow" x1="430" y1="325" x2="430" y2="341" marker-end="url(#ah)"/></g>
+    <g data-k="a4">
+      <rect class="b agent" x="322" y="344" width="216" height="40" rx="8"/>
+      <text class="fn" x="430" y="361" text-anchor="middle"><tspan class="num">④</tspan> save</text>
+      <text class="n-s" x="430" y="377" text-anchor="middle" lang="zh">存最终记录</text>
+      <text class="n-s" x="430" y="377" text-anchor="middle" lang="en">save the final record</text>
+    </g>
+    <g data-k="a45"><line class="arrow" x1="430" y1="386" x2="430" y2="403" marker-end="url(#ah)"/></g>
+    <g data-k="a5">
+      <rect class="b plain" x="322" y="406" width="216" height="46" rx="8"/>
+      <text class="n-t" x="430" y="426" text-anchor="middle" lang="zh"><tspan class="num">⑤</tspan> 最后一条是 exit？</text>
+      <text class="n-t" x="430" y="426" text-anchor="middle" lang="en"><tspan class="num">⑤</tspan> last message is exit?</text>
+      <text class="n-s" x="430" y="443" text-anchor="middle" lang="zh">是：结束　不是：回到 ②</text>
+      <text class="n-s" x="430" y="443" text-anchor="middle" lang="en">yes: stop  no: back to ②</text>
+    </g>
+
+    <!-- LLM -->
+    <g data-k="l-fm">
+      <rect class="b llm" x="15" y="52" width="216" height="46" rx="8"/>
+      <text class="fn" x="123" y="72" text-anchor="middle">format_message</text>
+      <text class="n-s" x="123" y="89" text-anchor="middle" lang="zh">system prompt、task → message</text>
+      <text class="n-s" x="123" y="89" text-anchor="middle" lang="en">system prompt, task → message</text>
+    </g>
+    <g data-k="l-q">
+      <rect class="b llm" x="15" y="127" width="216" height="46" rx="8"/>
+      <text class="fn" x="123" y="147" text-anchor="middle">query</text>
+      <text class="n-s" x="123" y="164" text-anchor="middle" lang="zh">问 LLM，拿回动作</text>
+      <text class="n-s" x="123" y="164" text-anchor="middle" lang="en">ask the LLM, get actions</text>
+    </g>
+    <g data-k="l-qe">
+      <line class="arrow err" x1="123" y1="175" x2="123" y2="199" marker-end="url(#ah-err)"/>
+      <text class="when" x="131" y="191" lang="zh">格式不对</text>
+      <text class="when" x="131" y="191" lang="en">bad format</text>
+    </g>
+    <g data-k="l-fe">
+      <rect class="b err" x="15" y="202" width="216" height="46" rx="8"/>
+      <text class="fn" x="123" y="222" text-anchor="middle">_format_error</text>
+      <text class="n-s" x="123" y="239" text-anchor="middle" lang="zh">提醒 → message</text>
+      <text class="n-s" x="123" y="239" text-anchor="middle" lang="en">reminder → message</text>
+    </g>
+    <g data-k="l-fo">
+      <rect class="b llm" x="15" y="277" width="216" height="46" rx="8"/>
+      <text class="fn" x="123" y="297" text-anchor="middle">format_observation_messages</text>
+      <text class="n-s" x="123" y="314" text-anchor="middle" lang="zh">输出 → message</text>
+      <text class="n-s" x="123" y="314" text-anchor="middle" lang="en">output → message</text>
+    </g>
+
+    <!-- Environment -->
+    <g data-k="e-kill">
+      <rect class="b err" x="629" y="127" width="216" height="46" rx="8"/>
+      <text class="fn" x="737" y="147" text-anchor="middle">_kill_process_group</text>
+      <text class="n-s" x="737" y="164" text-anchor="middle" lang="zh">强制结束，仍交回输出</text>
+      <text class="n-s" x="737" y="164" text-anchor="middle" lang="en">kill it, still return output</text>
+    </g>
+    <g data-k="e-ek">
+      <line class="arrow err" x1="737" y1="199" x2="737" y2="176" marker-end="url(#ah-err)"/>
+      <text class="when" x="745" y="192" lang="zh">超时</text>
+      <text class="when" x="745" y="192" lang="en">timeout</text>
+    </g>
+    <g data-k="e-exec">
+      <rect class="b env" x="629" y="202" width="216" height="46" rx="8"/>
+      <text class="fn" x="737" y="222" text-anchor="middle">execute</text>
+      <text class="n-s" x="737" y="239" text-anchor="middle" lang="zh">运行命令，交回输出</text>
+      <text class="n-s" x="737" y="239" text-anchor="middle" lang="en">run the command, return output</text>
+    </g>
+    <g data-k="e-ec"><line class="arrow" x1="737" y1="250" x2="737" y2="274" marker-end="url(#ah)"/></g>
+    <g data-k="e-chk">
+      <rect class="b env" x="629" y="277" width="216" height="46" rx="8"/>
+      <text class="fn" x="737" y="297" text-anchor="middle">_check_finished</text>
+      <text class="n-s" x="737" y="314" text-anchor="middle" lang="zh">约定的输出 → exit message</text>
+      <text class="n-s" x="737" y="314" text-anchor="middle" lang="en">agreed output → exit message</text>
+    </g>
+
+    <!-- 部分之间的箭头：上面的向右，下面的向左 -->
+    <g data-k="ar-msg1">
+      <line class="arrow" x1="233" y1="66" x2="319" y2="66" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="58" text-anchor="middle">message</text>
+    </g>
+    <g data-k="ar-task">
+      <line class="arrow" x1="320" y1="84" x2="234" y2="84" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="99" text-anchor="middle" lang="zh">任务</text>
+      <text class="when" x="276" y="99" text-anchor="middle" lang="en">task</text>
+    </g>
+    <g data-k="ar-act1">
+      <line class="arrow" x1="233" y1="141" x2="319" y2="141" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="133" text-anchor="middle" lang="zh">动作 / 提醒</text>
+      <text class="when" x="276" y="121" text-anchor="middle" lang="en"><tspan x="276">action /</tspan><tspan x="276" dy="12">reminder</tspan></text>
+    </g>
+    <g data-k="ar-ctx">
+      <line class="arrow" x1="320" y1="159" x2="234" y2="159" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="174" text-anchor="middle" lang="zh">上下文</text>
+      <text class="when" x="276" y="174" text-anchor="middle" lang="en">context</text>
+    </g>
+    <g data-k="ar-act2">
+      <line class="arrow" x1="540" y1="216" x2="626" y2="216" marker-end="url(#ah)"/>
+      <text class="when" x="583" y="208" text-anchor="middle" lang="zh">动作</text>
+      <text class="when" x="583" y="208" text-anchor="middle" lang="en">action</text>
+    </g>
+    <g data-k="ar-out">
+      <line class="arrow" x1="627" y1="234" x2="541" y2="234" marker-end="url(#ah)"/>
+      <text class="when" x="583" y="249" text-anchor="middle" lang="zh">输出 / exit</text>
+      <text class="when" x="583" y="249" text-anchor="middle" lang="en"><tspan x="583">output /</tspan><tspan x="583" dy="12">exit</tspan></text>
+    </g>
+    <g data-k="ar-msg2">
+      <line class="arrow" x1="233" y1="291" x2="319" y2="291" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="283" text-anchor="middle">message</text>
+    </g>
+    <g data-k="ar-out2">
+      <line class="arrow" x1="320" y1="309" x2="234" y2="309" marker-end="url(#ah)"/>
+      <text class="when" x="276" y="324" text-anchor="middle" lang="zh">输出</text>
+      <text class="when" x="276" y="324" text-anchor="middle" lang="en">output</text>
+    </g>
+  </svg>
+  </div>
+
+</div>
+<p class="caption"><span lang="zh"><i class="n">①</i>–<i class="n">⑤</i> 是 Agent 一轮里的先后。红色是出错时走的路。</span><span lang="en"><i class="n">①</i>–<i class="n">⑤</i> is the order of one round in the Agent. Red marks the paths taken when something goes wrong.</span></p>
+</section>
+
+<!-- ====================== LLM ====================== -->
+<section id="llm" class="llm">
+<div class="sec-head">
+  <span class="sec-no">02</span>
+  <h2><i class="sq"></i>LLM</h2>
+  <span class="role"><span lang="zh">决策</span><span lang="en">Decide</span></span>
+  <code class="file">models/litellm_model.py</code>
+</div>
+<p><span lang="zh">我们使用 litellm 来调用 LLM。原因是：它让我们用同一种写法调用 Claude、GPT、Gemini 等各家的 LLM，还能算出每次调用的花费。</span><span lang="en">We call the LLM through litellm. The reason: it lets us call Claude, GPT, Gemini and other LLMs with the same code, and it can work out what each call costs.</span></p>
+
+<h3><span lang="zh">功能</span><span lang="en">What it does</span></h3>
+<dl class="caps">
+  <dt><span lang="zh">调用 LLM</span><span lang="en">Call the LLM</span></dt><dd><span lang="zh">把上下文和 tool 的定义一起发过去，拿回 LLM 的回复。我们只有 bash 这一个 tool。</span><span lang="en">Sends the context together with the tool definition and gets the LLM's reply back. We have only one tool: bash.</span></dd>
+  <dt><span lang="zh">转成动作</span><span lang="en">Turn into actions</span></dt><dd><span lang="zh">把 LLM 的回复转成动作（action），也就是一条条可以直接交给 Environment 执行的命令。</span><span lang="en">Turns the LLM's reply into actions: commands that can be handed straight to the Environment to run.</span></dd>
+  <dt><span lang="zh">检查格式</span><span lang="en">Check the format</span></dt><dd><span lang="zh">回复不合规矩时（比如没有给命令），不让程序停下，而是生成一条提醒，让 LLM 下一轮自己改正。</span><span lang="en">When a reply breaks the rules (for example, it gives no command), the program does not stop. It produces a reminder so the LLM can correct itself in the next round.</span></dd>
+  <dt><span lang="zh">构造消息</span><span lang="en">Build messages</span></dt><dd><span lang="zh">LLM 只读得懂固定格式的消息，所以放进上下文的每一条，都由这一部分包成 message。</span><span lang="en">The LLM only reads messages in a fixed format, so everything that goes into the context is wrapped into a message by this part.</span></dd>
+  <dt><span lang="zh">忠实记录</span><span lang="en">Record faithfully</span></dt><dd><span lang="zh">保留交互记录，为未来的诊断和进化提供数据。</span><span lang="en">Keeps the record of every exchange, as data for later diagnosis and improvement.</span></dd>
+</dl>
+
+<h3><span lang="zh">流程</span><span lang="en">Flow</span></h3>
+<p><span lang="zh">函数之间靠 message 沟通：三个函数往上下文里放 message，<code>query</code> 从上下文里读，输出动作。</span><span lang="en">The functions talk to each other through messages: three functions put messages into the context, and <code>query</code> reads from the context and outputs actions.</span></p>
+<div class="figure"><div class="canvas">
+<svg class="diagram" viewBox="0 0 860 300" role="img" aria-label="The context, a list of messages, is in the middle. Three functions put messages into it: format_message once at the start (system prompt and task); format_observation_messages every round (the command's output, brought back from the Environment by the Agent); _format_error when the format is wrong (a reminder). query reads from the context: it first calls litellm.completion to ask the LLM, passing the tool definition, then calls _parse_actions to output an action. If the format is right, the Agent sends the action to the Environment. If not, the flow goes to _format_error." data-label-en="The context, a list of messages, is in the middle. Three functions put messages into it: format_message once at the start (system prompt and task); format_observation_messages every round (the command's output, brought back from the Environment by the Agent); _format_error when the format is wrong (a reminder). query reads from the context: it first calls litellm.completion to ask the LLM, passing the tool definition, then calls _parse_actions to output an action. If the format is right, the Agent sends the action to the Environment. If not, the flow goes to _format_error." data-label-zh="上下文在中间，是 list of message。三个函数往里放 message：format_message 在开始时放一次（system prompt、task）；format_observation_messages 每一轮放（命令的输出，由 Agent 从 Environment 带回）；_format_error 在格式不对时放（提醒）。query 从上下文里读：先调用 litellm.completion 问 LLM，带上 tool 的定义，再调用 _parse_actions 输出一个动作。格式对，动作由 Agent 送入 Environment 执行。格式不对，走 _format_error。">
+
+  <!-- 左：两个往上下文里放 message 的函数，上下对称 -->
+  <rect class="b llm" x="10" y="32" width="222" height="52" rx="8"/>
+  <text class="fn" x="121" y="54" text-anchor="middle">format_message</text>
+  <text class="n-s" x="121" y="73" text-anchor="middle" lang="zh">system prompt、task → message</text>
+  <text class="n-s" x="121" y="73" text-anchor="middle" lang="en">system prompt, task → message</text>
+  <path class="arrow" d="M 234 58 L 322 58 L 322 114" marker-end="url(#ah)"/>
+  <text class="when" x="242" y="52" lang="zh">开始时，一次</text>
+  <text class="when" x="242" y="52" lang="en">once, at the start</text>
+
+  <rect class="b llm" x="10" y="220" width="222" height="52" rx="8"/>
+  <text class="fn" x="121" y="242" text-anchor="middle">format_observation_messages</text>
+  <text class="n-s" x="121" y="261" text-anchor="middle" lang="zh">命令的输出 → message</text>
+  <text class="n-s" x="121" y="261" text-anchor="middle" lang="en">command output → message</text>
+  <path class="arrow" d="M 234 246 L 304 246 L 304 190" marker-end="url(#ah)"/>
+  <text class="when" x="242" y="262" lang="zh">每一轮</text>
+  <text class="when" x="242" y="262" lang="en">every round</text>
+  <text class="n-s" x="10" y="290" lang="zh">输出由 Agent 从 Environment 带回</text>
+  <text class="n-s" x="10" y="290" lang="en">the Agent brings the output back from the Environment</text>
+
+  <!-- 中：上下文。主线从这里向右 -->
+  <rect class="b plain" x="270" y="117" width="104" height="70" rx="12" style="stroke-width:2"/>
+  <text class="n-t" x="322" y="148" text-anchor="middle" style="font-size:15px" lang="zh">上下文</text>
+  <text class="n-t" x="322" y="148" text-anchor="middle" style="font-size:15px" lang="en">context</text>
+  <text class="n-s" x="322" y="168" text-anchor="middle" lang="zh">list of message</text>
+  <text class="n-s" x="322" y="168" text-anchor="middle" lang="en">list of messages</text>
+  <line class="arrow" x1="376" y1="152" x2="397" y2="152" marker-end="url(#ah)"/>
+
+  <!-- 右：query。虚线框是 query，里面是它依次调用的两步 -->
+  <rect class="b group" x="400" y="94" width="308" height="100" rx="10"/>
+  <text class="fn" x="410" y="115">query</text>
+  <text class="n-s" x="698" y="115" text-anchor="end" lang="zh">问 LLM，拿回动作</text>
+  <text class="n-s" x="698" y="115" text-anchor="end" lang="en">ask the LLM, get actions</text>
+  <rect class="b plain" x="427" y="24" width="110" height="30" rx="15"/>
+  <text class="when" x="482" y="44" text-anchor="middle" lang="zh">tool 的定义</text>
+  <text class="when" x="482" y="44" text-anchor="middle" lang="en">tool definition</text>
+  <line class="arrow" x1="482" y1="56" x2="482" y2="123" marker-end="url(#ah)"/>
+  <rect class="b plain" x="410" y="126" width="144" height="52" rx="8"/>
+  <text class="fn" x="482" y="148" text-anchor="middle">litellm.completion</text>
+  <text class="n-s" x="482" y="167" text-anchor="middle" lang="zh">调用 LLM</text>
+  <text class="n-s" x="482" y="167" text-anchor="middle" lang="en">call the LLM</text>
+  <line class="arrow" x1="556" y1="152" x2="573" y2="152" marker-end="url(#ah)"/>
+  <rect class="b llm" x="576" y="126" width="124" height="52" rx="8"/>
+  <text class="fn" x="638" y="148" text-anchor="middle">_parse_actions</text>
+  <text class="n-s" x="638" y="167" text-anchor="middle" lang="zh">输出一个动作</text>
+  <text class="n-s" x="638" y="167" text-anchor="middle" lang="en">output an action</text>
+
+  <!-- 格式对：动作向右送出 -->
+  <line class="arrow" x1="702" y1="152" x2="744" y2="152" marker-end="url(#ah)"/>
+  <text class="when" x="727" y="144" text-anchor="middle" lang="zh">动作</text>
+  <text class="when" x="727" y="144" text-anchor="middle" lang="en">action</text>
+  <text class="when" x="750" y="148" lang="zh">Agent 送入</text>
+  <text class="when" x="750" y="148" lang="en">Agent sends it to</text>
+  <text class="when" x="750" y="164" lang="zh">Environment 执行</text>
+  <text class="when" x="750" y="164" lang="en">the Environment</text>
+
+  <!-- 格式不对：直着往下；提醒拐一次弯回到上下文 -->
+  <line class="arrow err" x1="638" y1="180" x2="638" y2="233" marker-end="url(#ah-err)"/>
+  <text class="when" x="646" y="216" lang="zh">格式不对</text>
+  <text class="when" x="646" y="216" lang="en">bad format</text>
+  <rect class="b err" x="563" y="236" width="150" height="52" rx="8"/>
+  <text class="fn" x="638" y="258" text-anchor="middle">_format_error</text>
+  <text class="n-s" x="638" y="277" text-anchor="middle" lang="zh">提醒 → message</text>
+  <text class="n-s" x="638" y="277" text-anchor="middle" lang="en">reminder → message</text>
+  <path class="arrow err" d="M 561 262 L 340 262 L 340 190" marker-end="url(#ah-err)"/>
+  <text class="when" x="450" y="256" text-anchor="middle" lang="zh">提醒</text>
+  <text class="when" x="450" y="256" text-anchor="middle" lang="en">reminder</text>
+</svg>
+</div></div>
+
+<h3><span lang="zh">数据字典：一条 message 的构成</span><span lang="en">Data dictionary: what a message contains</span></h3>
+<div class="tbl">
+<table>
+<tr><th><span lang="zh">名字</span><span lang="en">Name</span></th><th><span lang="zh">类型</span><span lang="en">Type</span></th><th><span lang="zh">哪种 role 有</span><span lang="en">Which roles have it</span></th><th><span lang="zh">记录了什么</span><span lang="en">What it records</span></th></tr>
+<tr><td><code>role</code></td><td class="ty">str</td><td><span lang="zh">全部</span><span lang="en">all</span></td><td><span lang="zh">这条消息是谁说的：<span class="chip r-system">system</span> <span class="chip r-user">user</span> <span class="chip r-assistant">assistant</span> <span style="white-space:nowrap"><span class="chip r-tool">tool</span><sup>注</sup></span></span><span lang="en">Who said this message: <span class="chip r-system">system</span> <span class="chip r-user">user</span> <span class="chip r-assistant">assistant</span> <span style="white-space:nowrap"><span class="chip r-tool">tool</span><sup>*</sup></span></span></td></tr>
+<tr><td><code>content</code></td><td class="ty"><span lang="zh">str 或 None</span><span lang="en">str or None</span></td><td><span lang="zh">全部</span><span lang="en">all</span></td><td><span lang="zh">这条消息的内容。assistant 可以只调用工具、不说话，这时是 None</span><span lang="en">The content of the message. An assistant message may only call a tool and say nothing; then it is None</span></td></tr>
+<tr><td><code>tool_calls</code></td><td class="ty">list</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">LLM 这一次调用的工具。我们只有 bash 这一个工具，所以每一项就是一条命令</span><span lang="en">The tools the LLM called this time. We have only the bash tool, so each item is one command</span></td></tr>
+<tr><td><code>tool_call_id</code></td><td class="ty">str</td><td><span class="chip r-tool">tool</span></td><td><span lang="zh">这条输出对应哪一条命令，值等于那条命令的编号</span><span lang="en">Which command this output belongs to. The value equals that command's id</span></td></tr>
+<tr><td><code>extra</code></td><td class="ty">dict</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">我们的程序自己加的记录，下面三项都在它里面</span><span lang="en">Records added by our own program. The three items below are inside it</span></td></tr>
+<tr><td><code>extra.actions</code></td><td class="ty">list</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">转好的动作，一条命令一个</span><span lang="en">The parsed actions, one per command</span></td></tr>
+<tr><td><code>extra.actions.command</code></td><td class="ty">str</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">要执行的 bash 命令</span><span lang="en">The bash command to run</span></td></tr>
+<tr><td><code>extra.actions.tool_call_id</code></td><td class="ty">str</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">这条命令的编号。tool 消息的 <code>tool_call_id</code> 要等于它</span><span lang="en">The id of this command. The tool message's <code>tool_call_id</code> must equal it</span></td></tr>
+<tr><td><code>extra.cost</code></td><td class="ty">float</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">这一次调用花了多少美元</span><span lang="en">What this call cost, in US dollars</span></td></tr>
+<tr><td><code>extra.response</code></td><td class="ty">dict</td><td><span class="chip r-assistant">assistant</span></td><td><span lang="zh">LLM 完整的原始回复，留着存档</span><span lang="en">The LLM's complete raw reply, kept for the record</span></td></tr>
+</table>
+</div>
+<p class="caption" style="margin-top:10px"><span lang="zh"><sup>注</sup> 还有第五种 role：<span class="chip r-exit">exit</span>。我们约定一个输出，检测到这个约定的输出，就是 exit。</span><span lang="en"><sup>*</sup> There is a fifth role: <span class="chip r-exit">exit</span>. We agree on an output; when that agreed output is detected, the message is exit.</span></p>
+</section>
+
+<!-- ====================== Environment ====================== -->
+<section id="environment" class="env">
+<div class="sec-head">
+  <span class="sec-no">03</span>
+  <h2><i class="sq"></i>Environment</h2>
+  <span class="role"><span lang="zh">执行</span><span lang="en">Execute</span></span>
+  <code class="file">environments/local.py</code>
+</div>
+<p><span lang="zh">我们用 subprocess 在本机执行 bash 命令。</span><span lang="en">We use subprocess to run bash commands on the local machine.</span></p>
+
+<h3><span lang="zh">功能</span><span lang="en">What it does</span></h3>
+<dl class="caps">
+  <dt><span lang="zh">执行动作</span><span lang="en">Run actions</span></dt><dd><span lang="zh">运行动作里的 bash 命令，交回输出和返回码。</span><span lang="en">Runs the bash command in the action and returns the output and the return code.</span></dd>
+  <dt><span lang="zh">超时保护</span><span lang="en">Timeout guard</span></dt><dd><span lang="zh">命令超过时限就强制结束，照样交回一个结果，让 LLM 换一种做法。</span><span lang="en">A command that runs past the time limit is killed. A result is still returned, so the LLM can try another way.</span></dd>
+  <dt><span lang="zh">检测完成</span><span lang="en">Detect completion</span></dt><dd><span lang="zh">我们让 LLM 在结束时输出这条命令：<code>echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT</code>。命令执行后，输出的第一行是这句约定的话时，交回一条 exit message，运行结束。</span><span lang="en">We ask the LLM to finish by running this command: <code>echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT</code>. After the command runs, if the first line of its output is this agreed line, an exit message is returned and the run ends.</span></dd>
+</dl>
+
+<h3><span lang="zh">流程</span><span lang="en">Flow</span></h3>
+<div class="figure"><div class="canvas">
+<svg class="diagram" viewBox="0 80 860 220" role="img" aria-label="The Agent sends in an action. execute first runs the command with subprocess, then checks for the agreed output with _check_finished, then returns the output, which the Agent takes back. If the command times out, _kill_process_group kills it and the output is still returned. If the output is the agreed output, an exit message is returned and the run ends." data-label-en="The Agent sends in an action. execute first runs the command with subprocess, then checks for the agreed output with _check_finished, then returns the output, which the Agent takes back. If the command times out, _kill_process_group kills it and the output is still returned. If the output is the agreed output, an exit message is returned and the run ends." data-label-zh="Agent 送入一个动作。execute 先用 subprocess 运行命令，再用 _check_finished 检查约定的输出，然后交回输出，由 Agent 带回。命令超时，走 _kill_process_group 强制结束，照样交回输出。输出是约定的输出，交回一条 exit message，运行结束。">
+
+  <!-- 主线：动作进来，输出出去 -->
+  <text class="when" x="10" y="156" lang="zh">Agent 送入</text>
+  <text class="when" x="10" y="156" lang="en">Agent sends</text>
+  <line class="arrow" x1="82" y1="152" x2="177" y2="152" marker-end="url(#ah)"/>
+  <text class="when" x="130" y="144" text-anchor="middle" lang="zh">动作</text>
+  <text class="when" x="130" y="144" text-anchor="middle" lang="en">action</text>
+
+  <rect class="b group-env" x="180" y="94" width="440" height="100" rx="10"/>
+  <text class="fn" x="192" y="115">execute</text>
+  <text class="n-s" x="608" y="115" text-anchor="end" lang="zh">运行命令，交回输出</text>
+  <text class="n-s" x="608" y="115" text-anchor="end" lang="en">run the command, return output</text>
+  <rect class="b plain" x="192" y="126" width="180" height="52" rx="8"/>
+  <text class="fn" x="282" y="148" text-anchor="middle">subprocess</text>
+  <text class="n-s" x="282" y="167" text-anchor="middle" lang="zh">运行命令</text>
+  <text class="n-s" x="282" y="167" text-anchor="middle" lang="en">run the command</text>
+  <line class="arrow" x1="374" y1="152" x2="423" y2="152" marker-end="url(#ah)"/>
+  <rect class="b env" x="426" y="126" width="182" height="52" rx="8"/>
+  <text class="fn" x="517" y="148" text-anchor="middle">_check_finished</text>
+  <text class="n-s" x="517" y="167" text-anchor="middle" lang="zh">检查约定的输出</text>
+  <text class="n-s" x="517" y="167" text-anchor="middle" lang="en">check for the agreed output</text>
+
+  <line class="arrow" x1="610" y1="152" x2="752" y2="152" marker-end="url(#ah)"/>
+  <text class="when" x="688" y="144" text-anchor="middle" lang="zh">输出</text>
+  <text class="when" x="688" y="144" text-anchor="middle" lang="en">output</text>
+  <text class="when" x="760" y="156" lang="zh">Agent 带回</text>
+  <text class="when" x="760" y="156" lang="en">back to Agent</text>
+
+  <!-- 岔路一：超时。强制结束，照样交回输出 -->
+  <line class="arrow err" x1="282" y1="180" x2="282" y2="233" marker-end="url(#ah-err)"/>
+  <text class="when" x="290" y="216" lang="zh">超时</text>
+  <text class="when" x="290" y="216" lang="en">timeout</text>
+  <rect class="b err" x="182" y="236" width="200" height="52" rx="8"/>
+  <text class="fn" x="282" y="258" text-anchor="middle">_kill_process_group</text>
+  <text class="n-s" x="282" y="277" text-anchor="middle" lang="zh">强制结束，仍交回输出</text>
+  <text class="n-s" x="282" y="277" text-anchor="middle" lang="en">kill it, still return output</text>
+  <path class="arrow err" d="M 384 262 L 466 262 L 466 181" marker-end="url(#ah-err)"/>
+
+  <!-- 岔路二：检测到约定的输出。交回 exit message，运行结束 -->
+  <line class="arrow" x1="568" y1="180" x2="568" y2="233" marker-end="url(#ah)"/>
+  <text class="when" x="576" y="216" lang="zh">是约定的输出</text>
+  <text class="when" x="576" y="216" lang="en">it is the agreed output</text>
+  <rect class="b plain" x="493" y="236" width="150" height="52" rx="8" style="stroke-width:2"/>
+  <text class="n-t" x="568" y="258" text-anchor="middle">exit message</text>
+  <text class="n-s" x="568" y="277" text-anchor="middle" lang="zh">运行结束</text>
+  <text class="n-s" x="568" y="277" text-anchor="middle" lang="en">the run ends</text>
+</svg>
+</div></div>
+
+<h3><span lang="zh">数据字典</span><span lang="en">Data dictionary</span></h3>
+<div class="data">
+  <p><span lang="zh"><b>action</b>送进来的一个动作，就是 assistant message 里 <code>extra.actions</code> 的一项：<code>command</code> 和 <code>tool_call_id</code>。</span><span lang="en"><b>action</b>One action sent in. It is one item of <code>extra.actions</code> in the assistant message: <code>command</code> and <code>tool_call_id</code>.</span></p>
+</div>
+<div class="data">
+  <p><span lang="zh"><b>output</b>命令跑完后，交回去的结果。</span><span lang="en"><b>output</b>The result returned after the command finishes.</span></p>
+  <div class="tbl">
+  <table class="dict">
+  <tr><th><span lang="zh">名字</span><span lang="en">Name</span></th><th><span lang="zh">类型</span><span lang="en">Type</span></th><th><span lang="zh">记录了什么</span><span lang="en">What it records</span></th></tr>
+  <tr><td><code>output</code></td><td class="ty">str</td><td><span lang="zh">命令打印出来的文字，和在终端里运行时看到的一样</span><span lang="en">The text the command printed, the same as you would see in a terminal</span></td></tr>
+  <tr><td><code>returncode</code></td><td class="ty">int</td><td><span lang="zh">命令成功了没有：0 是成功，其他是失败，超时是 -1</span><span lang="en">Whether the command succeeded: 0 is success, anything else is failure, a timeout is -1</span></td></tr>
+  <tr><td><code>exception_info</code></td><td class="ty">str</td><td><span lang="zh">出了什么问题。只有超时才有内容，平时是空的</span><span lang="en">What went wrong. Only a timeout fills it in; otherwise it is empty</span></td></tr>
+  </table>
+  </div>
+</div>
+<div class="data">
+  <p><span lang="zh"><b>exit message</b>检测到约定的输出时，交回去的是它，不是 output。</span><span lang="en"><b>exit message</b>When the agreed output is detected, this is returned in place of output.</span></p>
+  <div class="tbl">
+  <table class="dict">
+  <tr><th><span lang="zh">名字</span><span lang="en">Name</span></th><th><span lang="zh">类型</span><span lang="en">Type</span></th><th><span lang="zh">记录了什么</span><span lang="en">What it records</span></th></tr>
+  <tr><td><code>role</code></td><td class="ty">str</td><td><span lang="zh">固定是 exit，表示结束</span><span lang="en">Always exit, meaning the end</span></td></tr>
+  <tr><td><code>content</code></td><td class="ty">str</td><td><span lang="zh">最后那条命令的输出里，约定的那句话后面的部分。通常是空的</span><span lang="en">The part of the last command's output that comes after the agreed line. Usually empty</span></td></tr>
+  <tr><td><code>extra.exit_status</code></td><td class="ty">str</td><td><span lang="zh">结束的原因。正常提交是 Submitted</span><span lang="en">Why the run ended. A normal submission is Submitted</span></td></tr>
+  <tr><td><code>extra.submission</code></td><td class="ty">str</td><td><span lang="zh">和 <code>content</code> 一样，再存一份</span><span lang="en">The same as <code>content</code>, stored once more</span></td></tr>
+  </table>
+  </div>
+</div>
+</section>
+
+<!-- ====================== Agent ====================== -->
+<section id="agent" class="agent">
+<div class="sec-head">
+  <span class="sec-no">04</span>
+  <h2><i class="sq"></i>Agent</h2>
+  <span class="role"><span lang="zh">控制循环</span><span lang="en">Control loop</span></span>
+  <code class="file">agents/base.py</code>
+</div>
+<p><span lang="zh">我们用一个 while 循环，把 LLM 和 Environment 串起来。</span><span lang="en">We use one while loop to connect the LLM and the Environment.</span></p>
+
+<h3><span lang="zh">功能</span><span lang="en">What it does</span></h3>
+<dl class="caps">
+  <dt><span lang="zh">维护上下文</span><span lang="en">Keep the context</span></dt><dd><span lang="zh">保存 list of message，每一轮把新的 message 加进去。</span><span lang="en">Holds the list of messages and adds the new messages every round.</span></dd>
+  <dt><span lang="zh">控制循环</span><span lang="en">Control the loop</span></dt><dd><span lang="zh">问 LLM，把动作送入 Environment，把输出带回上下文，一轮一轮地转。</span><span lang="en">Asks the LLM, sends the action to the Environment and brings the output back into the context, round after round.</span></dd>
+  <dt><span lang="zh">判断结束</span><span lang="en">Decide when to stop</span></dt><dd><span lang="zh">最后一条 message 是 exit，就停下。</span><span lang="en">Stops when the last message is exit.</span></dd>
+  <dt><span lang="zh">限制步数和花费</span><span lang="en">Limit steps and cost</span></dt><dd><span lang="zh">超过上限就结束，防止一直转下去。</span><span lang="en">Ends the run when a limit is exceeded, so it cannot go on forever.</span></dd>
+  <dt><span lang="zh">保存最终记录</span><span lang="en">Save the final record</span></dt><dd><span lang="zh">每一轮都把完整的记录存成文件。</span><span lang="en">Saves the complete record to a file every round.</span></dd>
+</dl>
+
+<h3><span lang="zh">流程</span><span lang="en">Flow</span></h3>
+<div class="figure"><div class="canvas">
+<svg class="diagram" viewBox="0 0 860 312" role="img" aria-label="The task comes in and run starts the loop. Each round: query checks the limits, hands the context to the LLM and gets actions back; execute_actions sends the action to the Environment and brings the output back; save stores the final record; then the last message is checked. If it is not exit, the next round starts. If it is exit, the run stops and returns the result. In two cases query does not go on to execute actions and goes straight to this check: a limit is exceeded, in which case the last message is an exit message and the run ends; or the LLM's reply has a bad format, in which case the last message is a reminder and the next round starts." data-label-en="The task comes in and run starts the loop. Each round: query checks the limits, hands the context to the LLM and gets actions back; execute_actions sends the action to the Environment and brings the output back; save stores the final record; then the last message is checked. If it is not exit, the next round starts. If it is exit, the run stops and returns the result. In two cases query does not go on to execute actions and goes straight to this check: a limit is exceeded, in which case the last message is an exit message and the run ends; or the LLM's reply has a bad format, in which case the last message is a reminder and the next round starts." data-label-zh="任务进来，run 开始循环。每一轮：query 检查上限，把上下文交给 LLM，拿回动作；execute_actions 把动作送入 Environment，带回输出；save 存最终记录；然后看最后一条 message 是不是 exit。不是，进下一轮。是，结束，交回结果。有两种情况 query 不往下执行动作，直接走到这一步：超过上限，这时最后一条是 exit message，结束；LLM 的回复格式不对，这时最后一条是提醒，进下一轮。">
+
+  <!-- 上面：Agent 要打交道的两个部分 -->
+  <rect class="b llm" x="300" y="22" width="80" height="30" rx="15"/>
+  <text class="n-t" x="340" y="42" text-anchor="middle">LLM</text>
+  <line class="arrow" x1="326" y1="119" x2="326" y2="55" marker-end="url(#ah)"/>
+  <text class="when" x="318" y="88" text-anchor="end" lang="zh">上下文</text>
+  <text class="when" x="318" y="88" text-anchor="end" lang="en">context</text>
+  <line class="arrow" x1="354" y1="55" x2="354" y2="119" marker-end="url(#ah)"/>
+  <text class="when" x="362" y="88" lang="zh">动作</text>
+  <text class="when" x="362" y="88" lang="en">action</text>
+
+  <rect class="b env" x="655" y="22" width="120" height="30" rx="15"/>
+  <text class="n-t" x="715" y="42" text-anchor="middle">Environment</text>
+  <line class="arrow" x1="701" y1="119" x2="701" y2="55" marker-end="url(#ah)"/>
+  <text class="when" x="693" y="88" text-anchor="end" lang="zh">动作</text>
+  <text class="when" x="693" y="88" text-anchor="end" lang="en">action</text>
+  <line class="arrow" x1="729" y1="55" x2="729" y2="119" marker-end="url(#ah)"/>
+  <text class="when" x="737" y="88" lang="zh">输出</text>
+  <text class="when" x="737" y="88" lang="en">output</text>
+
+  <!-- 虚线框是 run。里面四步围成一圈，就是一轮 -->
+  <rect class="b group-agent" x="215" y="96" width="630" height="206" rx="10" style="fill:none"/>
+  <text class="fn" x="227" y="116">run</text>
+
+  <text class="when" x="142" y="152" text-anchor="end" lang="zh">任务</text>
+  <text class="when" x="142" y="152" text-anchor="end" lang="en">task</text>
+  <line class="arrow" x1="150" y1="148" x2="232" y2="148" marker-end="url(#ah)"/>
+  <text class="when" x="184" y="140" text-anchor="middle" lang="zh">开始</text>
+  <text class="when" x="184" y="140" text-anchor="middle" lang="en">start</text>
+
+  <rect class="b agent" x="235" y="122" width="210" height="52" rx="8"/>
+  <text class="fn" x="340" y="144" text-anchor="middle">query</text>
+  <text class="n-s" x="340" y="163" text-anchor="middle" lang="zh">检查上限，问 LLM</text>
+  <text class="n-s" x="340" y="163" text-anchor="middle" lang="en">check limits, ask the LLM</text>
+  <line class="arrow" x1="447" y1="148" x2="597" y2="148" marker-end="url(#ah)"/>
+
+  <rect class="b agent" x="600" y="122" width="230" height="52" rx="8"/>
+  <text class="fn" x="715" y="144" text-anchor="middle">execute_actions</text>
+  <text class="n-s" x="715" y="163" text-anchor="middle" lang="zh">送入动作，带回输出</text>
+  <text class="n-s" x="715" y="163" text-anchor="middle" lang="en">send actions, bring back output</text>
+  <line class="arrow" x1="715" y1="176" x2="715" y2="223" marker-end="url(#ah)"/>
+
+  <rect class="b agent" x="640" y="226" width="150" height="52" rx="8"/>
+  <text class="fn" x="715" y="248" text-anchor="middle">save</text>
+  <text class="n-s" x="715" y="267" text-anchor="middle" lang="zh">存最终记录</text>
+  <text class="n-s" x="715" y="267" text-anchor="middle" lang="en">save the final record</text>
+  <line class="arrow" x1="638" y1="252" x2="433" y2="252" marker-end="url(#ah)"/>
+
+  <polygon class="b plain" points="250,252 340,212 430,252 340,292"/>
+  <text class="when" x="340" y="249" text-anchor="middle" lang="zh">最后一条</text>
+  <text class="when" x="340" y="249" text-anchor="middle" lang="en">last message</text>
+  <text class="when" x="340" y="265" text-anchor="middle" lang="zh">是 exit？</text>
+  <text class="when" x="340" y="265" text-anchor="middle" lang="en">is exit?</text>
+
+  <!-- 不是 exit：回到 query，下一轮 -->
+  <line class="arrow" x1="326" y1="216" x2="326" y2="177" marker-end="url(#ah)"/>
+  <text class="when" x="318" y="201" text-anchor="end" lang="zh">不是，下一轮</text>
+  <text class="when" x="318" y="201" text-anchor="end" lang="en">no: next round</text>
+  <!-- 两种情况 query 不往右走，直接走到这一步：超过上限，或 LLM 的回复格式不对 -->
+  <line class="arrow err" x1="354" y1="177" x2="354" y2="216" marker-end="url(#ah-err)"/>
+  <text class="when" x="362" y="193" lang="zh">超过上限 → exit message</text>
+  <text class="when" x="362" y="193" lang="en">over the limit → exit message</text>
+  <text class="when" x="362" y="209" lang="zh">格式不对 → 提醒</text>
+  <text class="when" x="362" y="209" lang="en">bad format → reminder</text>
+
+  <!-- 是 exit：结束 -->
+  <line class="arrow" x1="248" y1="252" x2="150" y2="252" marker-end="url(#ah)"/>
+  <text class="when" x="196" y="244" text-anchor="middle" lang="zh">是</text>
+  <text class="when" x="196" y="244" text-anchor="middle" lang="en">yes</text>
+  <text class="when" x="142" y="256" text-anchor="end" lang="zh">结束，交回结果</text>
+  <text class="when" x="142" y="256" text-anchor="end" lang="en">stop, return the result</text>
+</svg>
+</div></div>
+
+<h3><span lang="zh">数据字典</span><span lang="en">Data dictionary</span></h3>
+<div class="data">
+  <p><span lang="zh"><b>状态</b>运行时 Agent 一直记着的三样。</span><span lang="en"><b>State</b>Three things the Agent keeps track of while it runs.</span></p>
+  <div class="tbl">
+  <table class="dict">
+  <tr><th><span lang="zh">名字</span><span lang="en">Name</span></th><th><span lang="zh">类型</span><span lang="en">Type</span></th><th><span lang="zh">记录了什么</span><span lang="en">What it records</span></th></tr>
+  <tr><td><code>messages</code></td><td class="ty">list</td><td><span lang="zh">上下文，list of message</span><span lang="en">The context, a list of messages</span></td></tr>
+  <tr><td><code>n_calls</code></td><td class="ty">int</td><td><span lang="zh">已经问了 LLM 几次</span><span lang="en">How many times the LLM has been asked</span></td></tr>
+  <tr><td><code>cost</code></td><td class="ty">float</td><td><span lang="zh">已经花了多少美元</span><span lang="en">How many US dollars have been spent</span></td></tr>
+  </table>
+  </div>
+</div>
+<div class="data">
+  <p><span lang="zh"><b>结果</b>运行结束时交回的，就是最后那条 exit message 的 <code>extra</code>：<code>exit_status</code> 和 <code>submission</code>。</span><span lang="en"><b>Result</b>What is returned when the run ends: the <code>extra</code> of the last exit message, that is <code>exit_status</code> and <code>submission</code>.</span></p>
+</div>
+<div class="data">
+  <p><span lang="zh"><b>最终记录</b>每一轮存进文件的。</span><span lang="en"><b>Final record</b>What is saved to the file every round.</span></p>
+  <div class="tbl">
+  <table class="dict">
+  <tr><th><span lang="zh">名字</span><span lang="en">Name</span></th><th><span lang="zh">类型</span><span lang="en">Type</span></th><th><span lang="zh">记录了什么</span><span lang="en">What it records</span></th></tr>
+  <tr><td><code>messages</code></td><td class="ty">list</td><td><span lang="zh">整个上下文</span><span lang="en">The whole context</span></td></tr>
+  <tr><td><code>info.model_stats</code></td><td class="ty">dict</td><td><span lang="zh">问了 LLM 几次，花了多少美元</span><span lang="en">How many times the LLM was asked and how much was spent</span></td></tr>
+  <tr><td><code>info.config</code></td><td class="ty">dict</td><td><span lang="zh">三个部分各自的设置</span><span lang="en">The settings of each of the three parts</span></td></tr>
+  <tr><td><code>info.exit_status</code></td><td class="ty">str</td><td><span lang="zh">结束的原因：Submitted 是正常提交，LimitsExceeded 是超过上限</span><span lang="en">Why the run ended: Submitted is a normal submission, LimitsExceeded means a limit was exceeded</span></td></tr>
+  <tr><td><code>info.submission</code></td><td class="ty">str</td><td><span lang="zh">提交的内容。通常是空的</span><span lang="en">What was submitted. Usually empty</span></td></tr>
+  </table>
+  </div>
+</div>
+</section>
+
+<!-- ====================== 致谢 ====================== -->
+<section id="acknowledgments">
+<div class="sec-head">
+  <h2><span lang="zh">致谢</span><span lang="en">Acknowledgments</span></h2>
+</div>
+<p><span lang="zh">感谢 <a href="https://github.com/SWE-agent/mini-swe-agent">mini-swe-agent</a> 和它背后的 Princeton、Stanford 团队。他们把一个 coding agent 做得这样小、这样好读，并以 MIT 许可证开源，本项目才有了可以学习的起点。</span><span lang="en">Thanks to <a href="https://github.com/SWE-agent/mini-swe-agent">mini-swe-agent</a> and the Princeton and Stanford team behind it. They made a coding agent this small and this readable and released it under the MIT license, which gave this project a starting point to learn from.</span></p>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- 语言：默认英文。网址后面加 ?lang=zh，打开时就是中文 ----------
+  var root = document.documentElement;
+  var lang = "en";
+  if (new URLSearchParams(window.location.search).get("lang") === "zh") { lang = "zh"; }
+  var PAGE_TITLE = { en: "tiny-swe tutorial", zh: "tiny-swe 教程" };
+  var langButtons = document.querySelectorAll(".lang button");
+  var diagrams = document.querySelectorAll("svg.diagram");
+
+  function applyLang() {
+    root.setAttribute("data-lang", lang);
+    root.lang = lang === "zh" ? "zh-CN" : "en";
+    document.title = PAGE_TITLE[lang];
+    for (var i = 0; i < langButtons.length; i++) {
+      var isCurrent = langButtons[i].getAttribute("data-set-lang") === lang;
+      langButtons[i].setAttribute("aria-pressed", String(isCurrent));
+    }
+    // 每张图给读屏软件的文字说明
+    for (var j = 0; j < diagrams.length; j++) {
+      diagrams[j].setAttribute("aria-label", diagrams[j].getAttribute("data-label-" + lang));
+    }
+  }
+
+  // ---------- 播放：架构图跟着一次真实的运行，一步一步亮起来 ----------
+  // 这次运行是 2026-12-20 用 BaseAgent 跑的：转了 2 轮，问了 LLM 2 次，花了 0.000283 美元。
+  // 当时给的任务是中文的：写一个 hello.py，让它打印 Hello, agent!。写好后运行它，确认输出是对的。
+  var N1 = "<i class=\"n\">①</i>", N2 = "<i class=\"n\">②</i>", N3 = "<i class=\"n\">③</i>";
+  var N4 = "<i class=\"n\">④</i>", N5 = "<i class=\"n\">⑤</i>";
+
+  // 每一步：属于第几轮、时间线上的记号、架构图里亮哪几块、两种语言的说明
+  var ON_QUERY = ["a1", "a12", "a2", "ar-ctx", "l-q", "ar-act1"];
+  var ON_EXECUTE = ["a23", "a3", "ar-act2", "e-exec", "e-ec", "e-chk", "ar-out"];
+  var ON_SAVE = ["a34", "a4", "a45", "a5"];
+  var STEPS = [
+    { round: 0, mark: "①", on: ["ar-task", "l-fm", "ar-msg1", "a1"], cap: {
+      zh: "<b>" + N1 + " 任务进来。</b><code>format_message</code> 把 system prompt 和 task 包成两条 message，放进上下文。",
+      en: "<b>" + N1 + " The task comes in.</b> <code>format_message</code> wraps the system prompt and the task into two messages and puts them into the context." } },
+    { round: 1, mark: "②", on: ON_QUERY, cap: {
+      zh: "<b>" + N2 + " query。</b>先检查上限，再把上下文交给 LLM。LLM 回一条 assistant message，动作在 <code>extra.actions</code> 里。",
+      en: "<b>" + N2 + " query.</b> It checks the limits, then hands the context to the LLM. The LLM replies with an assistant message; the actions are in <code>extra.actions</code>." } },
+    { round: 1, mark: "③", on: ON_EXECUTE, cap: {
+      zh: "<b>" + N3 + " execute_actions。</b>把动作送入 Environment。<code>execute</code> 运行命令，<code>_check_finished</code> 看了输出，不是约定的那句话，照常交回输出。",
+      en: "<b>" + N3 + " execute_actions.</b> It sends the action to the Environment. <code>execute</code> runs the command. <code>_check_finished</code> looks at the output, which is not the agreed line, so the output is returned as usual." } },
+    { round: 1, mark: "③", on: ["a3", "ar-out2", "l-fo", "ar-msg2", "a1"], cap: {
+      zh: "<b>" + N3 + " 输出变成 message。</b><code>format_observation_messages</code> 把输出包成一条 tool message，放进上下文。",
+      en: "<b>" + N3 + " The output becomes a message.</b> <code>format_observation_messages</code> wraps the output into a tool message and puts it into the context." } },
+    { round: 1, mark: "④⑤", on: ON_SAVE, cap: {
+      zh: "<b>" + N4 + " save</b> 存最终记录。<b>" + N5 + "</b> 最后一条是 tool，不是 exit，回到 ②。",
+      en: "<b>" + N4 + " save</b> stores the final record. <b>" + N5 + "</b> The last message is tool, not exit, so it goes back to ②." } },
+    { round: 2, mark: "②", on: ON_QUERY, cap: {
+      zh: "<b>" + N2 + " query，第 2 轮。</b>LLM 从上下文里看到了上一轮的输出，这一次给出的是约定的那条结束命令。",
+      en: "<b>" + N2 + " query, round 2.</b> The LLM sees the previous round's output in the context. This time it gives the agreed command that ends the run." } },
+    { round: 2, mark: "③", on: ON_EXECUTE.concat(["a1"]), cap: {
+      zh: "<b>" + N3 + " execute_actions。</b>命令输出的第一行是约定的那句话，<code>_check_finished</code> 检测到了，交回的是一条 exit message。",
+      en: "<b>" + N3 + " execute_actions.</b> The first line of the command's output is the agreed line. <code>_check_finished</code> detects it and returns an exit message." } },
+    { round: 2, mark: "④⑤", on: ON_SAVE, cap: {
+      zh: "<b>" + N4 + " save</b> 存最终记录。<b>" + N5 + "</b> 最后一条是 exit，结束，交回结果。",
+      en: "<b>" + N4 + " save</b> stores the final record. <b>" + N5 + "</b> The last message is exit: stop and return the result." } }
+  ];
+  var ROUND_LABELS = { zh: ["开始", "第 1 轮", "第 2 轮"], en: ["Start", "Round 1", "Round 2"] };
+  var PLAY_TEXT = { zh: { play: "播放", pause: "暂停", replay: "重播" }, en: { play: "Play", pause: "Pause", replay: "Replay" } };
+  var PLAY_PATH = "M2.5 1.2v9.6L10.5 6z";
+  var PAUSE_PATH = "M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z";
+  var STEP_MS = 3200;
+
+  var arch = document.getElementById("arch");
+  var parts = arch.querySelectorAll("g[data-k]");
+  var capBox = document.getElementById("pl-cap");
+  var timelineBox = document.getElementById("pl-timeline");
+  var playText = document.getElementById("pl-play-text");
+  var playIcon = document.getElementById("pl-icon");
+  var prevButton = document.getElementById("pl-prev");
+  var nextButton = document.getElementById("pl-next");
+  var resetButton = document.getElementById("pl-reset");
+  var segments = [];
+  var roundLabels = [];  // 时间线上“开始、第 1 轮、第 2 轮”这几个小字
+
+  var current = -1;  // 现在在第几步。-1 是全貌：不播放，整张图都亮着
+  var timer = null;
+
+  function buildTimeline() {
+    var groups = [];
+    for (var i = 0; i < STEPS.length; i++) {
+      var round = STEPS[i].round;
+      if (!groups[round]) {
+        groups[round] = document.createElement("div");
+        groups[round].className = "tl-group";
+        roundLabels[round] = document.createElement("span");
+        roundLabels[round].className = "tl-label";
+        groups[round].appendChild(roundLabels[round]);
+        timelineBox.appendChild(groups[round]);
+      }
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "seg";
+      button.textContent = STEPS[i].mark;
+      button.setAttribute("data-step", String(i));
+      groups[round].appendChild(button);
+      segments.push(button);
+    }
+  }
+
+  function render() {
+    var playing = current >= 0;
+    var i;
+
+    // 架构图：亮起这一步用到的块和箭头
+    arch.classList.toggle("playing", playing);
+    for (i = 0; i < parts.length; i++) {
+      var isOn = playing && STEPS[current].on.indexOf(parts[i].getAttribute("data-k")) !== -1;
+      parts[i].classList.toggle("on", isOn);
+    }
+
+    // 说明
+    capBox.hidden = !playing;  // 不播放时没有说明，这一行不占地方
+    if (playing) { capBox.innerHTML = STEPS[current].cap[lang]; } else { capBox.textContent = ""; }
+
+    // 时间线和按钮
+    for (i = 0; i < roundLabels.length; i++) {
+      roundLabels[i].textContent = ROUND_LABELS[lang][i];
+    }
+    for (i = 0; i < segments.length; i++) {
+      segments[i].classList.toggle("cur", i === current);
+      segments[i].classList.toggle("done", i < current);
+      segments[i].setAttribute("aria-label", ROUND_LABELS[lang][STEPS[i].round] + " " + STEPS[i].mark);
+    }
+    var atEnd = current === STEPS.length - 1;
+    prevButton.disabled = current <= 0;
+    nextButton.disabled = atEnd;
+    resetButton.disabled = !playing;
+    var words = PLAY_TEXT[lang];
+    playText.textContent = timer ? words.pause : (atEnd ? words.replay : words.play);
+    playIcon.setAttribute("d", timer ? PAUSE_PATH : PLAY_PATH);
+  }
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function go(index) {
+    current = index;
+    render();
+  }
+
+  function tick() {
+    if (current < STEPS.length - 1) { current = current + 1; }
+    if (current >= STEPS.length - 1) { stop(); }
+    render();
+  }
+
+  document.getElementById("pl-play").addEventListener("click", function () {
+    if (timer) { stop(); render(); return; }
+    if (current >= STEPS.length - 1) { current = -1; }
+    timer = setInterval(tick, STEP_MS);
+    go(current + 1);
+  });
+  prevButton.addEventListener("click", function () { stop(); go(current - 1); });
+  nextButton.addEventListener("click", function () { stop(); go(current + 1); });
+  resetButton.addEventListener("click", function () { stop(); go(-1); });
+  timelineBox.addEventListener("click", function (event) {
+    var button = event.target.closest(".seg");
+    if (!button) { return; }
+    stop();
+    go(Number(button.getAttribute("data-step")));
+  });
+  document.getElementById("player").addEventListener("keydown", function (event) {
+    if (event.key === "ArrowRight" && current < STEPS.length - 1) { stop(); go(current + 1); }
+    if (event.key === "ArrowLeft" && current > 0) { stop(); go(current - 1); }
+  });
+
+  // 语言按钮：换语言，正在播放的那一步不动
+  for (var b = 0; b < langButtons.length; b++) {
+    langButtons[b].addEventListener("click", function (event) {
+      lang = event.currentTarget.getAttribute("data-set-lang");
+      applyLang();
+      render();
+    });
+  }
+
+  buildTimeline();
+  applyLang();
+  render();
+
+  // ---------- 目录：滚到哪一章，哪一章亮起来 ----------
+  var links = document.querySelectorAll(".toc li a");
+  var sections = document.querySelectorAll("main section[id]");
+  function markCurrent() {
+    var currentId = "";
+    for (var i = 0; i < sections.length; i++) {
+      // 一章的标题滚到了屏幕上面三分之一以内，就算读到这一章了
+      if (sections[i].getBoundingClientRect().top < window.innerHeight / 3) { currentId = sections[i].id; }
+    }
+    // 滚到了页面最底下：最后一章太短，到不了屏幕上面，也算读到它了
+    var atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    if (atBottom) { currentId = sections[sections.length - 1].id; }
+    for (var j = 0; j < links.length; j++) {
+      links[j].classList.toggle("current", links[j].getAttribute("href") === "#" + currentId);
+    }
+  }
+  window.addEventListener("scroll", markCurrent, { passive: true });
+  markCurrent();
+})();
+</script>
+</body>
+</html>

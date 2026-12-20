@@ -67,6 +67,8 @@ main { max-width: 900px; min-width: 0; padding: 72px 0 120px; }
 .toc { position: sticky; top: 72px; align-self: start; font-size: 14px; }
 .toc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 18px 10px; }
 .toc .brand { text-decoration: none; font: 700 13px var(--font-mono); letter-spacing: .02em; }
+.toc .home { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 16px 10px; color: var(--muted); text-decoration: none; font-size: 13px; white-space: nowrap; }
+.toc .home:hover { color: var(--ink); }
 .toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .toc li a {
   display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px;
@@ -239,11 +241,15 @@ table.dict th:nth-child(2) { width: 12%; }
   }
   .toc-head { order: 2; flex: none; margin: 0; }
   .toc .brand { display: none; }
+  .toc .home { flex: none; margin: 0; }
   .toc ol { flex: 1; min-width: 0; flex-direction: row; overflow-x: auto; }
   main { padding-top: 40px; margin: 0 auto; }
   section { scroll-margin-top: 72px; }
 }
 @media (max-width: 720px) {
+  /* 手机上只留箭头，文字藏起来，读屏软件还读得到 */
+  .toc .home { font-size: 17px; }
+  .toc .home-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .facts { grid-template-columns: 1fr; }
   .facts li { border-left: 0; border-top: 1px solid var(--line); }
   .facts li:first-child { border-top: 0; }
@@ -281,6 +287,8 @@ table.dict th:nth-child(2) { width: 12%; }
 <div class="shell">
 
 <nav class="toc" aria-label="Contents">
+  <!-- 回主页：这一页是从主页在新标签页里打开的，浏览器的后退键用不了，所以留一个链接 -->
+  <a class="home" href="../../index.html"><span aria-hidden="true">←</span><span class="home-text"><span lang="zh">返回主页</span><span lang="en">Back to Homepage</span></span></a>
   <div class="toc-head">
     <a class="brand" href="#top">tiny-swe</a>
     <!-- 语言按钮：默认英文 -->

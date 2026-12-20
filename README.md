@@ -17,7 +17,7 @@ projects/                     One folder per publication / project on the homepa
       thumbnail.(png|gif|jpg)     homepage thumbnail (omitted when teaser.png is reused)
 
   With a local page:  mistypilot, automisty, interventionlens, evomisty (under review),
-                      misty-therapy
+                      misty-therapy, tinyswe (tutorial, listed under "Tutorials")
   Thumbnail only (page hosted elsewhere or none):
                       confusionbench, ig3d, wsigngen, proxyfusion, signavatar,
                       arl-intersect, theorem-proving, xiaostyle-ecommerce,
